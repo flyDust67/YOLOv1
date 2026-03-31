@@ -1,6 +1,7 @@
 #YOLOv1模型
 #
-#
+#输出 BATCH*S*S*(C+B*5)维张量 这里x,y,w,h中x,y是相对于格子的
+#在投入到loss时需要做转换
 import torch
 import torch.nn as nn
 
@@ -47,7 +48,8 @@ class YOLOv1(nn.Module):
         self.fcs=self._make_fcs(**kwargs)
 
     def forward(self,x):
-        return self.fcs(torch.flatten(self.darknet(x),start_dim=1))
+        #归一化，防止负值的严重影响
+        return torch.abs(self.fcs(torch.flatten(self.darknet(x),start_dim=1)))
 
     #解析配置并构建
     def _make_layer(self,architecture):
@@ -74,10 +76,10 @@ class YOLOv1(nn.Module):
     def _make_fcs(self,split_size,num_boxes,num_classes):
         S,B,C=split_size,num_boxes,num_classes
         return nn.Sequential(
-            nn.Linear(1024*S*S,496),
+            nn.Linear(1024*S*S,4096),
             nn.Dropout(0.0),
             nn.LeakyReLU(0.1),
-            nn.Linear(496,S*S*(C+B*5)),
+            nn.Linear(4096,S*S*(C+B*5)),
         )
 
 def ceshi(split_size=7,num_boxes=2,num_classes=20,model=YOLOv1):
